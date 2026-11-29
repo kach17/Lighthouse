@@ -4,6 +4,8 @@
 
 Select anything on a page and the right tools appear: a translation, a definition, a converted price. Type anywhere and the small stuff takes care of itself. The rest of the time, you won't notice Lighthouse is there.
 
+[![Available in the Chrome Web Store](https://developer.chrome.com/static/docs/webstore/branding/image/UV4C4ybeBTsZt43U4xis.png)](https://chromewebstore.google.com/detail/fhgapjifcipfjalcfoipbpfdhlioncmk)
+
 ![The bar for a selected phrase](docs/images/screenshot-1.png)
 
 ---
@@ -25,7 +27,7 @@ In any text box.
 
 - **Snippets:** save phrases you type often and bring them back as you type
 - **Send:** bring text from the page into the box you were writing in
-- **Back to your box:** Alt+L puts the cursor back where you were typing on the page, and again takes you back to where you were reading
+- **Back to your box:** Alt+L jumps to where you were typing, and back again
 - **Translate what you write** into the language you need
 - **Spelling and grammar** in many languages
 - **Collect and paste:** gather bits from anywhere, then paste them all at once
@@ -50,11 +52,18 @@ Everything works out of the box. If you want to adjust it, reorder or hide butto
 
 ![Your buttons, your search engines, your choice of sites](docs/images/screenshot-5.png)
 
+## Light, private and safe
+
+- **Light on your browser.** Nothing runs in the background, and even in use, it's barely noticeable.
+- **Your data stays yours.** No account, no tracking, no ads. Most features work on your device, and one switch keeps everything there.
+- **Safe by design.** It stays out of password and payment fields, and websites can't see or control it.
+- **Open and verifiable.** The code is public, and every release can be checked against it.
+
 ---
 
 ## Installation
 
-Lighthouse isn't on the Chrome Web Store yet.
+Install Lighthouse from the [Chrome Web Store](https://chromewebstore.google.com/detail/fhgapjifcipfjalcfoipbpfdhlioncmk). Or install it by hand:
 
 1. Download the latest zip from [Releases](https://github.com/kach17/Lighthouse/releases) and unzip it
 2. Go to `chrome://extensions/` and turn on **Developer mode**
@@ -66,25 +75,23 @@ Works on Chrome, Edge and Brave. Editors that draw their own text, like Google D
 
 ## Privacy
 
-Lighthouse runs on every page so it can appear when you select something, which is why Chrome asks for permission to read the pages you visit. It never stores or sends what you browse.
+Lighthouse runs on every page so it can appear when you select something; that's why Chrome asks to read the pages you visit. It never stores or sends what you browse.
 
-When a feature needs an outside service, Lighthouse sends only what that feature needs, and only when you point at or use it:
+A feature that needs an outside service sends only what it needs, and only when you use it:
 
-- **Translate and Define:** Google Translate and Wiktionary receive the words you selected
-- **Wikipedia:** Wikipedia receives the term you selected
-- **Currency:** Coinbase provides exchange rates; nothing you selected is sent
-- **Read aloud:** your device's own voices; only for a language it has none for, your browser's online voice, which sends the text to be spoken
-- **Spelling** (off by default): [LanguageTool](https://languagetool.org) receives the text you're checking and the sentence around it. See their [privacy policy](https://languagetool.org/legal/privacy).
+- **Translate and Define:** the words you selected, to Google Translate and Wiktionary
+- **Wikipedia:** the term you selected
+- **Currency:** nothing you selected; Coinbase provides the rates
+- **Read aloud:** your device's voices; your browser's online voice only for a language your device lacks
+- **Spelling** (off by default): the text you're checking, to [LanguageTool](https://languagetool.org) ([privacy policy](https://languagetool.org/legal/privacy))
 
-**Privacy lockdown:** one switch in Settings, and Lighthouse contacts no service at all: no previews, exchange rates or spelling, and only your device's own voices. A click can still open a site.
-
-Chrome also lists what else Lighthouse may do. Here is why:
+Chrome also lists:
 
 - **Read the clipboard:** to show what Paste would insert
-- **Site icons:** to show the icon next to a link, from your browser's own memory
-- **Access to all sites** (optional): asked for only if you turn on link previews, to fetch the page behind the link you point at
+- **Site icons:** next to links, from your browser's own memory
+- **Access to all sites** (optional): only if you turn on link previews
 
-Everything else happens on your device. Things you collect are forgotten when the browser closes. Snippets sync with your browser if you use sync. There is no account, no analytics and no ads.
+Things you collect are forgotten when the browser closes. Snippets sync only if you use Chrome sync.
 
 ---
 

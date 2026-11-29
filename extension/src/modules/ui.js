@@ -141,11 +141,12 @@
         const layers = [$.create('span', { className: 'is-shown' }), $.create('span')];
         strip = { el: $.create('div', { className: 'lighthouse-strip', attrs: { 'aria-hidden': 'true' }, children: layers }), layers, facts, naming, tool: false, on: null };
         tooltipContainer.appendChild(strip.el);
-        // Its first item whole: a bar narrower than it (one icon under "Paste") is as wide as it, its buttons centred. Measured
-        // from the text and the strip's font, before the bar is placed (what a pointed button says later doesn't widen it)
-        const font = getComputedStyle(layers[0]), measure = buildStrip.measure ||= document.createElement('canvas').getContext('2d');
-        measure.font = font.font;
-        tooltipContainer.style.minWidth = `${Math.ceil(measure.measureText(facts[0] || '').width + parseFloat(font.paddingLeft) + parseFloat(font.paddingRight)) + 2}px`;   // 2: text as drawn can be a hair wider than measured
+        // Its first item whole: a bar narrower than it (one icon under "Paste", one snippet under "Tab to insert") is as wide
+        // as it, its buttons centred. Measured as the text alone, in a span inside the strip (its own font and figures), before
+        // the bar is placed; what a pointed button says later doesn't widen it
+        const probe = $.create('span', { text: facts[0] || '' }), pad = getComputedStyle(layers[0]);
+        layers[0].replaceChildren(probe);
+        tooltipContainer.style.minWidth = `${Math.ceil(probe.getBoundingClientRect().width + parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight)) + 1}px`;
         show(facts);   // drawn with the bar, once it has its width
     }
 

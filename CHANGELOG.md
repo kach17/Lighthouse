@@ -2,6 +2,8 @@
 
 ## 1.53
 
+- Collect says "Collect more" when you've already collected something, and how much: "3 collected so far".
+- Removed Format JSON, Decode and Color, tools for programmers that were off by default.
 - ChatGPT is now one of the search options: switch it on in Settings → Search to ask it about what you select.
 - Search isn't offered for a selection too long to search (over 2,000 characters), where it could only fail.
 - Safer link previews: a website can no longer make Lighthouse reach programs on your own computer (localhost) when you point at a link.
