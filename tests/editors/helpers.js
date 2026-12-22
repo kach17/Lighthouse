@@ -14,12 +14,13 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 const PAGE = `<style>
   .ProseMirror, .ql-editor { white-space: pre-wrap; }   /* as the editors' own stylesheets set it */
-  #pm, #lx, #ql, #cm, #ce, #own, textarea, input { display: block; width: 500px; margin: 30px; font: 16px monospace; border: 1px solid #888; min-height: 24px; }
+  #pm, #lx, #ql, #cm, #ce, #own, #relay, textarea, input { display: block; width: 500px; margin: 30px; font: 16px monospace; border: 1px solid #888; min-height: 24px; }
 </style>
 <div id="pm"></div><div id="lx" contenteditable="true"></div><div id="ql"></div><div id="cm"></div>
 <div id="ce" contenteditable="true"></div><div id="own" contenteditable="true"></div>
 <textarea id="ta"></textarea><input id="in"><textarea id="chat"></textarea><div id="sent"></div>
-<textarea id="proxy" style="width: 1px; height: 1px; min-height: 0; opacity: 0"></textarea>`;
+<textarea id="proxy" style="width: 1px; height: 1px; min-height: 0; opacity: 0"></textarea>
+<div id="relay" contenteditable="true"></div>`;
 
 const chromeStub = (settings, replies = {}) => `window.chrome = {
   runtime: { id: 'test', lastError: null, getURL: (p) => (${JSON.stringify(FILES)})[p] || p, onMessage: { addListener(f) { (window.messageListeners ||= []).push(f); } },   // a test delivers a message: messageListeners

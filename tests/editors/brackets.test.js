@@ -4,7 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { launch, open, set, select, text, press, type } = require('./helpers');
 
-const RICH_AND_PLAIN = ['ta', 'ce', 'pm', 'lx', 'ql'];
+const RICH_AND_PLAIN = ['ta', 'ce', 'pm', 'lx', 'ql', 'relay'];   // relay: an editor that sends its own beforeinput
 let browser;
 before(async () => { browser = await launch(); });
 after(() => browser.close());
@@ -38,4 +38,12 @@ test('an editor that pairs brackets itself keeps its own behavior', async () => 
 
 test('a proxy field (hidden, an editor types through it) is left alone', async () => {
     assert.strictEqual(await run({ brackets: 'wrap' }, 'proxy', [0, 0], [0, 5], (p) => type(p, '(')), '( world');
+});
+
+// Typing an editor sends itself counts only while the user's key is down in it: a page's own event alone does nothing
+test('a beforeinput the page sends with no key pressed is left alone', async () => {
+    assert.strictEqual(await run({ brackets: 'wrap' }, 'relay', [0, 0], [0, 5], (p) => p.evaluate(() => {
+        const el = editors.relay.el, e = new InputEvent('beforeinput', { inputType: 'insertText', data: '(', bubbles: true, cancelable: true });
+        if (el.dispatchEvent(e)) document.execCommand('insertText', false, '(');
+    })), '( world');
 });

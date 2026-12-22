@@ -44,7 +44,7 @@ test('not offered before a composer was written in', async () => {
     await p.close();
 });
 
-for (const ed of ['ta', 'ce', 'pm', 'lx', 'ql']) {
+for (const ed of ['ta', 'ce', 'pm', 'lx', 'ql', 'relay']) {
     test(`${ed}: the selection goes in where the caret was`, async () => {
         const p = await page();
         await writeIn(p, ed, ['Hello world'], [0, 5], ' there');

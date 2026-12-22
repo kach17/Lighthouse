@@ -178,10 +178,16 @@
     // neither hears the press nor acts on it, so no link is followed, no button pressed, nothing dragged) or the page's.
     // lastPress: { target, x, y, owner }; the next press replaces it, so it never goes stale
     let lastPress = null;
+    // A key press owns the typing it causes, as a pointer press owns its events: the field a trusted key is held in, until its
+    // keyup. Typing events there count as the user's even when the editor sends its own in place of the browser's
+    let keyDown = null;
+    const isUsers = (e) => e.isTrusted || (TYPING_EVENTS.has(e.type) && e.type !== 'keydown' && e.type !== 'keyup' && targetOf(e) === keyDown);
     const PRESS_EVENTS = new Set(['pointerdown', 'mousedown', 'selectstart', 'dragstart', 'mouseup', 'click']), CLAIMED = 'lighthouse-select';
 
     function dispatch(e) {
-        if (!e.isTrusted) return;   // an event a page made itself: only the user's own input counts
+        if (e.isTrusted && e.type === 'keydown' && !e.repeat) keyDown = targetOf(e);
+        if (e.isTrusted && e.type === 'keyup') keyDown = null;
+        if (!isUsers(e)) return;   // an event a page made itself, with no key of the user's behind it: only the user's own input counts
         if (e.type === 'selectionchange') trackSelection();
         if (e.type === 'keydown' && !e.repeat) pressInterrupted = false;
         if (e.type === 'beforeinput' || e.type === 'input') pressInterrupted = true;
@@ -224,6 +230,8 @@
             if (type === 'selectionchange' && scopesOf(sub).includes('selection')) return true;
             // Knowing whether a press was interrupted needs its start
             if (type === 'keydown' && sub.afterSelecting && isActive(sub)) return true;
+            // Knowing which field a key is held in (whose typing is the user's) needs its press and release
+            if ((type === 'keydown' || type === 'keyup') && TYPING_EVENTS.has(sub.type) && isActive(sub)) return true;
         }
         return false;
     }

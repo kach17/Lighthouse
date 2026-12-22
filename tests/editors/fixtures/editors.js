@@ -43,6 +43,21 @@ const cm = new CodeView({ extensions: [basicSetup], parent: $('cm') });
 // An editor that pairs brackets itself, on keydown: Lighthouse must leave it alone
 $('own').addEventListener('keydown', (e) => { if (e.key === '(') { e.preventDefault(); document.execCommand('insertText', false, '[OWN]'); } });
 
+// An editor that types for itself (as claude.ai's does): it takes the browser's own beforeinput before the page hears it,
+// sends its own in its place (untrusted), applies it unless that was prevented, and sends no input event after it
+let relaying = false;
+window.addEventListener('beforeinput', (e) => {
+    if (relaying || !e.isTrusted || e.target !== $('relay') || e.inputType !== 'insertText') return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    const own = new InputEvent('beforeinput', { inputType: e.inputType, data: e.data, bubbles: true, cancelable: true });
+    if (!$('relay').dispatchEvent(own)) return;
+    relaying = true;
+    document.execCommand('insertText', false, e.data);
+    relaying = false;
+}, true);
+window.addEventListener('input', (e) => { if (e.target === $('relay')) e.stopImmediatePropagation(); }, true);
+
 const field = (id) => ({
     el: $(id),
     set(lines) { $(id).value = lines.join('\n'); },
@@ -57,6 +72,7 @@ window.editors = {
     proxy: field('proxy'),
     ce: dom($('ce'), (lines) => { $('ce').innerHTML = lines.map(l => `<div>${l}</div>`).join(''); }),
     own: dom($('own'), (lines) => { $('own').textContent = lines.join(' '); }),
+    relay: dom($('relay'), (lines) => { $('relay').innerHTML = lines.map(l => `<div>${l}</div>`).join(''); }),
     pm: {
         el: pm.dom,
         set(lines) {

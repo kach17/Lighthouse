@@ -72,9 +72,10 @@
     }
 
     // The box is the last one typed in that Lighthouse types into (not a structured or sensitive field, a code editor or
-    // a proxy field); leaving it keeps its caret. The shortcut is the browser's: it reaches here as a message, no key listened to
+    // a proxy field), known by its beforeinput: every editor sends one, the browser's or its own, and some no input after
+    // it. Leaving it keeps its caret. The shortcut is the browser's: it reaches here as a message, no key listened to
     function init() {
-        Input.on({ type: 'input', scope: 'editable', handler: () => { const el = Input.focusedElement(); if (el && Input.fieldKind(el, { forTyping: true })) keep(el, true); return false; } });
+        Input.on({ type: 'beforeinput', scope: 'editable', handler: () => { const el = Input.focusedElement(); if (el && Input.fieldKind(el, { forTyping: true })) keep(el, true); return false; } });
         chrome.runtime.onMessage.addListener((m) => { if (m && m.action === 'BACK_TO_BOX') back(); });
         Input.on({ type: 'focusout', scope: 'editable', handler: (e) => { if (composer && e.target === composer.ref.deref()) keep(e.target); return false; } });
     }

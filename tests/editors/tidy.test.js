@@ -19,7 +19,7 @@ async function edit(ed, from, to, act) {
     return result;
 }
 
-for (const ed of ['ta', 'in', 'ce', 'pm', 'lx', 'ql']) {
+for (const ed of ['ta', 'in', 'ce', 'pm', 'lx', 'ql', 'relay']) {
     test(`${ed}: Backspace over "small"`, async () => assert.strictEqual(await edit(ed, [0, 7], [0, 12], (p) => press(p, 'Backspace')), 'I want noodles'));
     test(`${ed}: Delete over "small"`, async () => assert.strictEqual(await edit(ed, [0, 7], [0, 12], (p) => press(p, 'Delete')), 'I want noodles'));
     test(`${ed}: Backspace over " small"`, async () => assert.strictEqual(await edit(ed, [0, 6], [0, 12], (p) => press(p, 'Backspace')), 'I want noodles'));
