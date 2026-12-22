@@ -30,17 +30,15 @@
     }
 
     function getActiveSelection() {
-        let sel = window.getSelection();
-        
+        const sel = window.getSelection(), active = document.activeElement;
+
         // Shadow DOM Support (e.g. Gemini, modern editors)
-        // If selection is empty or points to a shadow host, check the active element's shadowRoot
-        if (!sel || sel.rangeCount === 0 || sel.toString().length === 0) {
-            const active = document.activeElement;
-            if (active && active.shadowRoot && active.shadowRoot.getSelection) {
-                const shadowSel = active.shadowRoot.getSelection();
-                if (shadowSel && shadowSel.rangeCount > 0) {
-                    return shadowSel;
-                }
+        // If selection is empty or points to a shadow host, check the active element's shadowRoot. The text is read last:
+        // that costs as much as the selection is long, and this is asked several times per scroll
+        if (active && active.shadowRoot && active.shadowRoot.getSelection && (!sel || sel.rangeCount === 0 || sel.toString().length === 0)) {
+            const shadowSel = active.shadowRoot.getSelection();
+            if (shadowSel && shadowSel.rangeCount > 0) {
+                return shadowSel;
             }
         }
         return sel;
@@ -255,22 +253,22 @@
         if (!block) block = root;
         const line = document.createRange(); line.selectNodeContents(block);
         const point = document.createRange(); point.setStart(node, offset);
-        for (const edge of block.querySelectorAll(LINE_EDGES)) {
-            const where = point.comparePoint(edge, 0);
-            if (where < 0 && !edge.contains(node)) line.setStartAfter(edge);
-            else if (where > 0) { line.setEndBefore(edge); break; }
-        }
-        const nodes = [];
-        const walker = document.createTreeWalker(line.commonAncestorContainer, NodeFilter.SHOW_TEXT);
-        for (let t = walker.currentNode.nodeType === 3 ? walker.currentNode : walker.nextNode(); t; t = walker.nextNode())
-            if (line.intersectsNode(t)) nodes.push(t);
+        // The edges come in document order, so the ones around the point are found by halving: comparing each costs more the
+        // further down it is, and a long text of <br> lines is read on every key
+        const edges = block.querySelectorAll(LINE_EDGES);
+        let next = 0;   // the first edge after the point
+        for (let end = edges.length; next < end;) { const mid = (next + end) >> 1; if (point.comparePoint(edges[mid], 0) > 0) end = mid; else next = mid + 1; }
+        if (next) line.setStartAfter(edges[next - 1]);
+        if (next < edges.length) line.setEndBefore(edges[next]);
+        // The line's text nodes, looked up only to place a point
+        let nodes = null;
         const indexOf = (n, o) => { const r = line.cloneRange(); r.setEnd(n, o); return r.toString().length; };
         return {
             text: line.toString(),
             indexOf,
             pointAt(i) {
                 let count = 0;
-                for (const t of nodes) {
+                for (const t of nodes ||= [...window.LighthouseUtils.textNodes(line)]) {
                     const from = t === line.startContainer ? line.startOffset : 0;
                     const to = t === line.endContainer ? line.endOffset : t.length;
                     if (count + (to - from) >= i) return { node: t, offset: from + Math.max(0, i - count) };
@@ -557,7 +555,7 @@
             const [a, b] = order < 0 ? [q, p] : [p, q];
             window.getSelection().setBaseAndExtent(a.node, a.offset, b.node, b.offset);
             // In rich text, announced at once (the browser does only later): an editor acts on the selection it last heard of
-            if ((a.node.nodeType === 1 ? a.node : a.node.parentElement).isContentEditable) document.dispatchEvent(new Event('selectionchange'));
+            if (window.LighthouseUtils.elementOf(a.node).isContentEditable) document.dispatchEvent(new Event('selectionchange'));
             return order;
         } catch (e) {
             return null;

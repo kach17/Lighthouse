@@ -48,6 +48,7 @@ for (const ed of ['ta', 'ce', 'pm', 'lx', 'ql', 'relay']) {
     test(`${ed}: the selection goes in where the caret was`, async () => {
         const p = await page();
         await writeIn(p, ed, ['Hello world'], [0, 5], ' there');
+        await p.evaluate(() => scrollTo(0, 0));   // typing in a low box (relay) scrolled the text away
         await selectPage(p, [0, 16], [0, 19]);
         assert.strictEqual(await offered(p), true);
         await clickSend(p);

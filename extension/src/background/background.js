@@ -54,6 +54,22 @@ function isPrivateHost(host) {
         || (!h.includes('.') && !h.includes(':')) || /\.(local|internal|lan|home\.arpa)$/.test(h);
 }
 
+// A page's text up to `cutAt`, and no more of it downloaded: a page can be many megabytes, its <head> comes first.
+// At most HEAD_MAX characters, for a page that never closes its <head>
+const HEAD_MAX = 2 * 1024 * 1024;
+async function textUntil(body, cutAt) {
+    const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '', end = -1;
+    for (let piece; end < 0 && text.length < HEAD_MAX && !(piece = await reader.read()).done;) {
+        const from = Math.max(0, text.length - cutAt.length);   // it may lie across two pieces
+        text += piece.value;
+        const at = text.slice(from).toLowerCase().indexOf(cutAt);
+        if (at > -1) end = from + at;
+    }
+    reader.cancel();   // stops the download
+    return text.slice(0, end < 0 ? HEAD_MAX : end);
+}
+
 // from: the page that asked (anyHost fetches); not known, it counts as public
 async function gatewayFetch(url, { anyHost = false, from = null, timeout = 8000, cutAt = null, post = null, image = false, file = false } = {}) {
     // Privacy lockdown: nothing goes out, whatever asked (every request Lighthouse makes passes here)
@@ -89,9 +105,7 @@ async function gatewayFetch(url, { anyHost = false, from = null, timeout = 8000,
             if (!blob.type.startsWith('image/') || blob.size > 100 * 1024) throw new Error('Not an icon');
             return blob;
         }
-        let text = await res.text();
-        if (cutAt) { const i = text.toLowerCase().indexOf(cutAt); if (i > -1) text = text.slice(0, i); }
-        return text;
+        return cutAt && res.body ? await textUntil(res.body, cutAt) : await res.text();
     } finally {
         clearTimeout(timer);
     }

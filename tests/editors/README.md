@@ -31,6 +31,8 @@ To use another Chrome: `PUPPETEER_EXECUTABLE_PATH=/path/to/chrome npm test`.
 | `tidy.test.js` | Deleting, cutting, typing over a selection leave one clean join in every editor; the joins themselves (`tidySeam`) |
 | `rich-text.test.js` | Lines arrive as the editor's paragraphs; across lines the editor's own result; editing buttons only where Lighthouse can edit . Known flaky: *pm: Backspace over "world⏎second"* fails now and then with or without Lighthouse's changes (ProseMirror's own timing) |
 | `caret-bar.test.js` | The bar for a caret: above the caret's line in every editor, empty or not, wherever the click lands |
+| `modal.test.js` | In dialogs, popovers and z-index modals the bar is on top and can be clicked, pressing it doesn't close them, handles drag, and it leaves with them |
+| `performance.test.js` | The background asked for nothing until a selection needs it; the work per key not growing with a long text; a link preview stopping at the page's head |
 | `code-editor.test.js` | CodeMirror 6 exactly as without Lighthouse |
 | `snippets.test.js` | Space after a name, the menu's keys, the strip and preview, fields focused before load |
 | `features.test.js` | Highlight and Clear highlight, Read aloud, Convert page and Undo all, the Define and Translate previews: through the real bar, with real clicks |

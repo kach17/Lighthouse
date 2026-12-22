@@ -130,6 +130,8 @@ The bar's state machine is in `state.js`: every change is a named event, `State.
 
 After a click (a button, or an item in its menu), the bar either is **done** and closes, or **stays** (`keepOpen: true`): it keeps its place and refreshes for the selection as it now is, through the same pipeline as any selection, so the buttons are decided again (Clear all leaves Paste; Expand gets the expanded selection's buttons). Its feedback goes in the strip. Use `keepOpen` when the natural next step is in the same bar: Case, Expand, Read aloud, Clear all, one Spelling fix of several. A menu item takes `keepOpen` too. An action that rewrites text it should stay on keeps it selected (`tools.replace(text, { select: true })`).
 
+`prepare(ctx)` (optional) fetches what `condition` needs before the bar is decided (Convert's and Unit's words for prices and measurements). It is asked only while the action is on, and the bar waits a moment for it at most; return null when this selection needs nothing.
+
 `dynamicLabel(ctx, tools)` (optional) works out the label for this selection: text, or `{ quote }` to show a value instead (Paste shows the clipboard text).
 
 `info(ctx, tools)` (optional) returns a short line, or a promise of one, for the strip: what Lighthouse decided for this action, which neither the label nor the preview shows (the languages Translate used, how old Convert's rate is, which engine Search opens). It is asked only when the button is pointed at, once per render (again after a `keepOpen` execute). It uses only local work or the same requests its preview makes, which the shared cache answers once; it never makes a request of its own. When a decision is made inside `execute`, make it a property of the action that both use (Case's `nextCase`).
@@ -168,6 +170,11 @@ Each exists once; use it rather than writing another.
 | A language's name | `LighthouseUtils.languageName('de')` ("German") |
 | Words or sentences | `LighthouseUtils.segmenter('word' \| 'sentence')` |
 | A token in JavaScript (px, ms) | `LighthouseUtils.token('--so-duration', 200)` |
+| The element a node or range is in | `LighthouseUtils.elementOf(target)` |
+| The open dialog or popover something is in; put an element there, on top | `LighthouseUtils.layerOf(target)`, `LighthouseUtils.raise(el, parent)` |
+| The text nodes a range touches | `LighthouseUtils.textNodes(range)` |
+| An answer, or a fallback when it takes too long | `LighthouseUtils.within(promise, ms, fallback)` |
+| The languages text here is likely in (the reader's and the page's) | `LighthouseLanguage.textLanguages()` |
 | Shorten text for display | `LighthouseUtils.shorten(text, max)` |
 | A short message (Copied) | `LighthouseUtils.toast(msg, type, root)`: the bar's in its shadow root, Settings' in its page |
 | Show something on screen | `LighthouseUtils.frame.draw(key, fn)`: runs in the next frame; `frame.cancel(key)` when hiding |
@@ -238,6 +245,8 @@ Spacing follows the text's own convention, not one language's rules: a deletion 
 **Keys, wherever Lighthouse shows something:** the arrows move where you look: ← → along a row (the bar, the snippet menu, an open popover), ↑ ↓ between levels (into a popover above or below, whichever side it opens on). Tab completes or acts on what is chosen, Enter does the same, Escape steps back a level and then closes. A key Lighthouse acts on doesn't reach the page too. Today the snippet menu follows this; full keyboard use of the bar is still to come, and builds on the same rule.
 
 The bar sits at whole pixels, centered on the selection on the edge nearer the pointer (one line: above), and moves with the text while scrolling. It rises out of the selection when it appears; when it leaves or moves to another line a snapshot fades out where it was; on the same line it glides. Handles are drawn under the bar, and below a selection the bar keeps clear of their tabs.
+
+**Dialogs and popovers.** The browser draws an open `<dialog>` or popover above any z-index, and only what is inside an open modal dialog can be clicked. So the bar's host is a popover itself, raised each time a bar opens, and lives in the dialog or popover its text is in (`placeHost` in `ui.js`) until that closes. A field's mirror does the same. Being visible there isn't enough: check that it can be clicked.
 
 ## Shadow DOM
 

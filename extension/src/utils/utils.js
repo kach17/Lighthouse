@@ -215,20 +215,50 @@
         };
     })(),
 
+    /** A promise's answer, or `fallback` when it takes longer than `ms` */
+    within: (promise, ms, fallback) => Promise.race([promise, new Promise(r => setTimeout(() => r(fallback), ms))]),
+
+    /** The text nodes a range touches, in order, from its start (one at a time: stop when enough) */
+    textNodes: function* (range) {
+        const w = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT), from = range.startContainer;
+        w.currentNode = (from.nodeType === 1 && from.childNodes[range.startOffset]) || from;
+        for (let n = w.currentNode.nodeType === 3 ? w.currentNode : w.nextNode(); n && range.comparePoint(n, 0) <= 0; n = w.nextNode())
+            if (range.intersectsNode(n)) yield n;
+    },
+
     shorten: (text, max) => text.length > max ? text.slice(0, max - 1) + '…' : text,
 
     // A user's text in one line: spaces and line breaks collapsed, cut at a word boundary (any script)
     // and never inside a character (an emoji, a letter with its accents); '…' only when something was cut
+    /** The element a node or a range's start is in (an element: itself) */
+    elementOf: (target) => { const node = target && (target.startContainer || target); return node && (node.nodeType === 1 ? node : node.parentElement); },
+
+    // The browser's top layer, above any z-index, holds what the page opened last: dialogs and popovers. There, only what is
+    // inside the open dialog can be clicked, and a click outside an open popover closes it. So what Lighthouse shows for
+    // a target goes into the one the target is in, and on top (page.css keeps the page's popover styles off it)
+    /** The open dialog or popover a target is in (through components' shadow roots), or null */
+    layerOf: (target) => {
+        const el = window.LighthouseUtils.elementOf(target);
+        return el ? el.closest('dialog:modal, :popover-open') || window.LighthouseUtils.layerOf(el.getRootNode().host) : null;
+    },
+    /** Puts an element into `parent`, unless it is there, and above everything open now */
+    raise: (el, parent) => {
+        if (el.parentNode !== parent) parent[parent.moveBefore && el.isConnected ? 'moveBefore' : 'insertBefore'](el, null);   // moveBefore (Chrome 133+): its stylesheets stay loaded
+        el.popover = 'manual';
+        el.hidePopover();
+        el.showPopover();
+    },
+
     // Seen on the screen now: an element, or where a range starts; not scrolled out of its panel, nor under something
     // fixed (a chat's box)
     seen: (target) => {
-        const node = target && (target.startContainer || target), el = node && (node.nodeType === 1 ? node : node.parentElement);
+        const el = window.LighthouseUtils.elementOf(target);
         const q = el && target.getBoundingClientRect(), hit = q && q.height && document.elementFromPoint(q.left + Math.min(2, q.width / 2), q.top + q.height / 2);
         return !!hit && (el.contains(hit) || hit.contains(el));
     },
     // Brought into view, to the middle of the screen, smoothly (whichever panel scrolls); already seen, it stays
     reveal: (target) => {
-        const node = target && (target.startContainer || target), el = node && (node.nodeType === 1 ? node : node.parentElement);
+        const el = window.LighthouseUtils.elementOf(target);
         if (el && !window.LighthouseUtils.seen(target)) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     },
 

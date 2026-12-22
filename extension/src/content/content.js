@@ -8,14 +8,13 @@
 
     const originals = new WeakMap();   // a value Convert page changed -> { text it was, rate, shown }
     let interactionTimer = null, selectionRun = 0;
+    const PREPARE_LIMIT = 200;   // ms: the bar never waits longer for what its actions prepare
     const close = () => State.send('close');
 
     function init() {
         State.init();
         UI.init();
         Handles.onRelease(() => selectionChanged('drag'));   // a released handle: the same pipeline
-        // The words for prices and measurements in this reader's languages and the page's, once the page is idle
-        requestIdleCallback(() => window.LighthouseMath.loadWords([...window.LighthouseLanguage.userLanguages(), window.LighthouseData.baseLanguage(window.LighthouseLanguage.pageLanguage())]));
         UI.onDestroy(() => [openTimer, closeTimer, interactionTimer].forEach(clearTimeout));
 
         // What the state machine (state.js) shows, moves and hides
@@ -28,7 +27,7 @@
         // All input goes through the input manager (input.js): it attaches only what the active scopes
         // need, and nothing on switched-off sites. Each event becomes one pipeline run or one named event.
         // Order matters: a handler that returns true has handled the event, and later ones are skipped.
-        const on = (type, scope, handler, extra = {}) => Input.on({ type, scope, handler: (e) => handler(e) || false, ...extra });
+        const on = (type, scope, handler, extra = {}) => Input.on({ type, scope, handler: (e, info) => handler(e, info) || false, ...extra });
         const editor = { inProxyFields: true };
 
         // While the bar is open: Escape closes it, and only it. The snippet menu works as completion does elsewhere: the first snippet is
@@ -52,7 +51,7 @@
         on('beforeinput', 'editable', () => State.send('edit'), editor);
         on('keydown', 'editable', () => State.send('edit'), { keys: ['Backspace', 'Delete'], ...editor });
         on('focusout', 'editable', (e) => State.send('fieldLeft', { to: e.relatedTarget }), editor);
-        on('input', 'editable', (e) => { if (!State.acting) { handleTextExpansion(e); State.send('typed'); } }, editor);
+        on('input', 'editable', (e, { target }) => { if (!State.acting) { handleTextExpansion(target); State.send('typed'); } }, editor);
         window.LighthouseSend.init();   // Send's composer: the last multi-line box typed in
         window.LighthouseEditing.init({ onEdit: close });   // tidy spacing, brackets and quotes
 
@@ -76,6 +75,7 @@
     // the rest of the text untouched
     async function convertAllOnPage() {
         const { currency, units } = State.get('standards');
+        await window.LighthouseMath.loadWords(window.LighthouseLanguage.textLanguages());
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (node) => {
             const el = node.parentNode;
             if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA'].includes(el.nodeName) || el.isContentEditable) return NodeFilter.FILTER_REJECT;
@@ -109,8 +109,7 @@
         document.querySelectorAll('.lighthouse-converted').forEach(span => { const parent = span.parentNode; span.replaceWith(originals.has(span) ? originals.get(span).text : span.textContent); parent.normalize(); });
     }
 
-    function handleTextExpansion(e) {
-        const el = e.target;
+    function handleTextExpansion(el) {   // the box itself, also inside a component
         if (UI.contains(el)) return;
 
         // The current line up to the caret. Where the caret can't be read (email): the value, with a
@@ -161,7 +160,9 @@
             if (pointer && ctx.hasText && State.get('smartSnapping') && !pointer.altKey) {   // Alt down at release: exactly what was dragged
                 try { SelLib.performSnap(); ctx = SelLib.getContext(pointer); } catch (err) { /* text it can't snap: as selected */ }
             }
+            const prepared = $.within(State.prepare(ctx), PREPARE_LIMIT);   // at the same time as the language
             const { foreign, language, reliable } = await ctx.snapshot.language;   // on-device, at most a few ms
+            await prepared;
             if (!SelLib.isCurrent(ctx.snapshot)) return;   // changed meanwhile (e.g. already deleted)
             Object.assign(ctx, { foreign, language, languageReliable: reliable === true });
             State.send('selected', { ctx, inPlace: refresh });
@@ -190,8 +191,8 @@
         for (const [range, context] of ranges) if (range.intersectsNode(target) && [...range.getClientRects()].some(r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) return { key: range, context };
         return null;
     };
-    function pointerOver(e) {
-        if (UI.contains(e.target)) { if (State.ctx && State.ctx.pointed) { clearTimeout(closeTimer); pointed = { key: State.ctx.pointed }; } return; }   // onto its bar: it stays
+    function pointerOver(e, { target }) {
+        if (UI.contains(target)) { if (State.ctx && State.ctx.pointed) { clearTimeout(closeTimer); pointed = { key: State.ctx.pointed }; } return; }   // onto its bar: it stays
         const p = Input.lastPress();
         if (p && p.owner === 'bar' && e.clientX === p.x && e.clientY === p.y) return;   // the pointer hasn't moved since a click on the bar: the bar closed over it
         const el = e.target.closest(HOVERED);

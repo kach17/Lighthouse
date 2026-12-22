@@ -25,9 +25,8 @@
     // so date formats match as regular expressions over that shape.
     function dateLanguages() {
         const Lang = global.LighthouseLanguage;
-        const langs = new Set(Lang ? [...Lang.userLanguages(), Data.baseLanguage(Lang.pageLanguage())] : []);
+        const langs = Lang ? Lang.textLanguages() : new Set();
         langs.add('en');
-        langs.delete('');
         return [...langs].sort();
     }
 
@@ -269,6 +268,12 @@
         return ctx[cacheKey];
     };
 
+    // --- PRICES AND MEASUREMENTS ---
+    // Only a short selection is read as one (Convert, Unit). The words for them come from the background, asked for by
+    // the first selection that may hold one
+    const mayBeAmount = (text) => text.length <= 50 && /\d/.test(text);
+    const amountWords = (ctx) => mayBeAmount(ctx.text) ? MathLib.loadWords(global.LighthouseLanguage.textLanguages()) : null;
+
     // --- STANDARD ACTION DEFINITIONS ---
     let reading = null;   // reading aloud in progress (Read aloud)
     const RATES = [0.75, 1, 1.25, 1.5];
@@ -464,8 +469,8 @@
                 const announce = () => window.dispatchEvent(new CustomEvent('lighthouse:state')), State = global.LighthouseState;
                 const paint = (name, r) => r ? CSS.highlights.set(name, Object.assign(new Highlight(r), { priority: name === 'lighthouse-sentence' ? 1 : 0 })) : CSS.highlights.delete(name);
                 const pos = [];   // [node, offset] of each character of the range that isn't a space
-                if (range) for (let w = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT), n = w.currentNode.nodeType === 3 ? w.currentNode : w.nextNode(); n; n = w.nextNode())
-                    if (range.intersectsNode(n)) for (let o = n === range.startContainer ? range.startOffset : 0; o < (n === range.endContainer ? range.endOffset : n.length); o++) if (/\S/.test(n.data[o])) pos.push([n, o]);
+                if (range) for (const n of Utils.textNodes(range))
+                    for (let o = n === range.startContainer ? range.startOffset : 0; o < (n === range.endContainer ? range.endOffset : n.length); o++) if (/\S/.test(n.data[o])) pos.push([n, o]);
                 const exact = pos.map(([n, o]) => n.data[o]).join('') === ctx.text.replace(/\s+/g, '');
                 const sentences = [...Utils.segmenter('sentence').segment(ctx.text)].map(s => s.segment);
                 let i = 0, at = 0, run = 0;
@@ -712,9 +717,10 @@
             label: 'Convert',
             category: 'smart',
             icon: 'currency',
+            prepare: amountWords,
             // The first price in a short selection ("25 EUR", "€25", "1,500円"): { amount, base }, or null
             parse(text) {
-                const found = text.length <= 50 && MathLib.findAmounts(text, userCurrency()).find(a => a.currency);
+                const found = mayBeAmount(text) && MathLib.findAmounts(text, userCurrency()).find(a => a.currency);
                 return found ? { amount: found.value, base: found.currency } : null;
             },
             parsed(ctx) { return getParsed(ctx, 'currency', () => this.parse(ctx.text)); },
@@ -755,9 +761,10 @@
             label: 'Unit',
             category: 'smart',
             icon: 'unit',
+            prepare: amountWords,
             // A selection that is one measurement ("5 km", "5 км", "70 °F"): the conversion, or null
             parse(text) {
-                const t = text.trim(), [found] = MathLib.findAmounts(t);
+                const t = text.trim(), [found] = mayBeAmount(t) ? MathLib.findAmounts(t) : [];
                 const conv = found && found.unit && found.index === 0 && found.length === t.length && MathLib.convertUnit(found.value, found.unit);
                 return conv ? { val: found.value, unitKey: found.unit, isMetric: conv.metric, result: conv.shown } : null;
             },

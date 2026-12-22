@@ -150,10 +150,11 @@
             Intl.supportedValuesOf('currency').forEach(code => add(currency, code, code, (w) => [w]));
             return { currency, unit };
         },
-        // The page asks for the words of its reader's languages once it is idle; until they arrive, data.js's
-        // own codes, symbols and abbreviations are recognised
-        loadWords: (langs) => global.LighthouseUtils.ask('AMOUNT_WORDS', { langs }).then(res => {
-            if (res && res.success) { words = res.result; matcher = null; MathLib.findAmounts(''); }   // the pattern too, while idle
+        // The page asks for the words of its reader's languages when a selection first needs them (actions.js), not as
+        // it loads: that would start the background worker on every page visited. Until they arrive, data.js's own codes,
+        // symbols and abbreviations are recognised; a failure is asked again (ask)
+        loadWords: (langs) => words ? Promise.resolve() : global.LighthouseUtils.ask('AMOUNT_WORDS', { langs: [...langs] }).then(res => {
+            if (res && res.success) { words = res.result; matcher = null; }
         }),
 
         /**
@@ -162,6 +163,7 @@
          * ("$", "¥") is the user's currency when it is one of them (prefer), else the most likely one.
          */
         findAmounts: (text, prefer = null) => {
+            if (!/\d/.test(text)) return [];   // every amount has a number: most text on a page has none
             if (!matcher) {
                 const own = words || MathLib.buildWords([]);   // no languages: data.js's words and the currency codes
                 const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

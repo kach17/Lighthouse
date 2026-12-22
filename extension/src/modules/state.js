@@ -208,11 +208,15 @@
             return true;
         },
 
-        // Enabled actions of a category whose condition matches, in the user's order
+        // Whether an action may be offered: switched on, and in privacy lockdown not nothing without the network
+        _offered: function(a) { return this.get('enabled')[a.id] !== false && !(this.get('onDevice') && a.network === 'always'); },
+
+        /** What the actions need before a selection's bar is decided (an action's prepare), asked at once */
+        prepare: function(ctx) { return Promise.all(Actions.filter(a => a.prepare && this._offered(a)).map(a => a.prepare(ctx))); },
+
+        // Offered actions of a category whose condition matches, in the user's order
         _filterActions: function(category, apiCtx) {
-            const enabled = this.get('enabled');
-            const offline = this.get('onDevice');   // privacy lockdown: no action that is nothing without the network
-            return this.get('order').map(id => Actions.find(a => a.id === id)).filter(a => a && a.category === category && enabled[a.id] !== false && !(offline && a.network === 'always') && a.condition(apiCtx));
+            return this.get('order').map(id => Actions.find(a => a.id === id)).filter(a => a && a.category === category && this._offered(a) && a.condition(apiCtx));
         }
     };
 

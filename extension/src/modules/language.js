@@ -17,6 +17,7 @@
     const TIME_LIMIT = 50;        // ms: the bar never waits longer than this
     const CONTEXT_CHARS = 1000;   // surrounding text used when the selection alone is too short
     const PASSAGE_WORDS = 20;     // longer selections are judged on their own
+    const SAMPLE_CHARS = 5000;    // and by their start: the wait, and what the caches keep, don't grow with the selection
     const cache = new Map();
 
     // Languages known by more than one code, so the detector and the browser agree
@@ -94,8 +95,7 @@
     // The element around the selection
     function selectionElement() {
         const sel = global.getSelection && global.getSelection();
-        const node = sel && sel.anchorNode;
-        return node && (node.nodeType === 3 ? node.parentElement : node);
+        return global.LighthouseUtils.elementOf(sel && sel.anchorNode);
     }
 
     function surroundingText() {
@@ -154,7 +154,7 @@
         const raw = (ctx && ctx.text || '').trim();
         const none = { foreign: false, language: null };
         if (!raw || ctx.isLink || (global.LighthouseUtils && global.LighthouseUtils.findLink(raw))) return Promise.resolve(none);
-        const text = wordsOnly(raw);
+        const text = wordsOnly(raw.slice(0, SAMPLE_CHARS));
         if (!/\p{L}/u.test(text)) return Promise.resolve(none);              // nothing word-like left
 
         // The paragraph is part of the cache key when it can influence the answer
@@ -165,7 +165,7 @@
             if (cache.size > 30) cache.delete(cache.keys().next().value);
         }
         const unknown = { foreign: null, language: null };
-        return Promise.race([cache.get(key), new Promise(r => setTimeout(() => r(unknown), TIME_LIMIT))])
+        return global.LighthouseUtils.within(cache.get(key), TIME_LIMIT, unknown)
             .then(r => (r.foreign !== true && !r.language) ? { foreign: r.foreign, language: readerLanguage(), reliable: false } : { ...r, reliable: !!r.reliable });
     }
 
@@ -176,5 +176,12 @@
         return (document.documentElement && document.documentElement.lang || '').trim();
     }
 
-    global.LighthouseLanguage = { inspect, userLanguages, pageLanguage };
+    /** The languages text here is likely in: those the user reads and the page's (for dates, prices and measurements) */
+    function textLanguages() {
+        const langs = userLanguages().add(global.LighthouseData.baseLanguage(pageLanguage()));
+        langs.delete('');
+        return langs;
+    }
+
+    global.LighthouseLanguage = { inspect, userLanguages, pageLanguage, textLanguages };
 })(window);

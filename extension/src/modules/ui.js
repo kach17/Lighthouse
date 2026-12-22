@@ -235,7 +235,9 @@
     function init() {
         if (host) return;
         document.getElementById(HOST_ID)?.remove();   // left by an earlier copy (the extension reloaded): its closed root is unreachable
-        host = $.create('div', { attrs: { id: HOST_ID }, style: 'display: none; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647; pointer-events: none;' });
+        host = $.create('div', { attrs: { id: HOST_ID }, style: 'all: initial; display: none; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647; pointer-events: none;' });
+        // A press on the bar is not one outside the page's dialog (many close on that): the page doesn't hear it. input.js does, before
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) host.addEventListener(type, (e) => e.stopPropagation());
         document.documentElement.appendChild(host);
         shadowRoot = host.attachShadow({ mode: 'closed' });
         window.addEventListener('lighthouse:state', () => shownButtons.forEach(b => b._sync && b._sync()));   // toggles
@@ -244,6 +246,23 @@
         tooltipContainer = $.create('div', { attrs: { id: TOOLTIP_ID, role: 'tooltip' } });
         shadowRoot.appendChild(tooltipContainer);
         watchStrip();
+    }
+
+    // Where the bar lives: in the open dialog or popover its text is in, else in the page; on top either way. Pages that swap
+    // themselves in place (GitHub, Turbo) can remove what they didn't create: put back too. The closed shadow root stays
+    // with the element, so the bar returns exactly as it was. inPlace: already on top, it stays
+    function placeHost(ctx, inPlace) {
+        const layer = $.layerOf(ctx.element || (ctx.snapshot && ctx.snapshot.range)), parent = layer || document.documentElement;
+        if (inPlace && host.parentNode === parent) return;
+        $.raise(host, parent);
+        if (layer) for (const type of ['close', 'toggle']) layer.addEventListener(type, layerClosed);
+    }
+
+    // The dialog or popover the bar is in has closed: the bar goes, and lives in the page again (its highlights' hints stay)
+    function layerClosed(e) {
+        if (e.target !== host.parentNode || e.newState === 'open') return;
+        $.raise(host, document.documentElement);
+        window.LighthouseState.send('close');
     }
 
     // --- RENDER ---
@@ -256,11 +275,9 @@
     const liveTools = new Proxy({}, { get: (_, k) => current.tools[k] });
     function render(State, { inPlace = false } = {}) {
         if (!host) init();
-        // Pages that swap themselves in place (GitHub, Turbo) can remove what they didn't create: put it back.
-        // The closed shadow root stays with the element, so the bar returns exactly as it was
-        if (!host.isConnected) document.documentElement.appendChild(host);
-        host.style.display = 'block';
         const { settings, ctx, activeActions } = State;
+        host.style.display = 'block';
+        placeHost(ctx, inPlace);
         window.LighthouseInput.activate('bar');   // its keys listen only while it is open
 
         // Labels visible or icon-only (a data attribute: positioning rewrites the class list), and the theme
@@ -635,7 +652,7 @@
         updatePosition, 
         destroy, 
         onDestroy: (cb) => destroyCallbacks.push(cb),
-        contains: (t) => !!host && host.contains(t), 
+        contains: (t) => { for (; host && t; t = t.getRootNode && t.getRootNode().host) if (host.contains(t)) return true; return false; },   // also from inside a shadow root
         showToast, 
         get shadowRoot() { return shadowRoot; }
     };

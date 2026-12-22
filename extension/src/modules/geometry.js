@@ -30,15 +30,12 @@
     }
 
     function measureExtent(range, spaces) {
-        // The selection's own text, from its first node to its last (not the whole container: in a long page that
-        // passes the limit before reaching the selection)
-        const trimmed = range.cloneRange(), w = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
-        w.currentNode = range.startContainer;
+        const trimmed = range.cloneRange();
         let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity, count = 0;
-        for (let n = w.currentNode.nodeType === 3 ? w.currentNode : w.nextNode(); n && range.comparePoint(n, 0) <= 0; n = w.nextNode()) {
+        for (const n of window.LighthouseUtils.textNodes(range)) {
             if (++count > 500) return null;
             const from = n === range.startContainer ? range.startOffset : 0;
-            const text = range.intersectsNode(n) ? n.data.slice(from, n === range.endContainer ? range.endOffset : n.length) : '';
+            const text = n.data.slice(from, n === range.endContainer ? range.endOffset : n.length);
             if (!text.trim()) continue;
             const part = document.createRange();
             part.setStart(n, from + text.search(/\S/));
@@ -69,13 +66,12 @@
             const at = n.nodeType === 1 ? n.childNodes[atStart ? o : o - 1] || n.childNodes[o] || n : n.parentElement;
             const all = document.createRange(); all.selectNodeContents(at);
             const lines = [...all.getClientRects()].filter(q => q.height), q = lines[atStart ? 0 : lines.length - 1];
-            const box = q || (at.nodeType === 1 ? at : at.parentElement).getBoundingClientRect();
+            const box = q || window.LighthouseUtils.elementOf(at).getBoundingClientRect();
             rect = { x: q && !atStart ? box.right : box.left, y: box.top, height: box.height };
         }
         let dy = rect.y, lineHeight = rect.height;
         if (rect.height > 0) {
-            const node = range.startContainer;
-            const el = node && (node.nodeType === 1 ? node : node.parentElement);
+            const el = window.LighthouseUtils.elementOf(range);
             const lineBox = el ? parseFloat(window.getComputedStyle(el).lineHeight) : NaN;   // NaN for 'normal'
             if (!isNaN(lineBox) && lineBox > lineHeight) {
                 dy -= (lineBox - lineHeight) / 2;
@@ -106,7 +102,7 @@
     const MARKER = '\u2060';   // zero-width and never a line-break opportunity, so markers can't change wrapping
     // Fields the list doesn't cover (found by measuring once, below): those get every computed style
     const needsFullCopy = new WeakMap();
-    let mirror = null;   // { field, div, w, h, lineHeight, key, ends }
+    let mirror = null;   // { field, div, w, h, lineHeight, key: the text and selection laid out in it, with its markers }
 
     function copyStyles(field, div, all) {
         const cs = window.getComputedStyle(field);
@@ -131,8 +127,9 @@
             const div = document.createElement('div');
             div.setAttribute('aria-hidden', 'true');
             copyStyles(field, div, needsFullCopy.get(field) === true);
-            document.body.appendChild(div);
-            mirror = { field, div, w: r.width, h: r.height, lineHeight: parseFloat(window.getComputedStyle(field).lineHeight) || 20, key: null, ends: null };
+            div.className = 'lighthouse-mirror';
+            window.LighthouseUtils.raise(div, window.LighthouseUtils.layerOf(field) || document.body);   // over the field, also in a dialog: pointAt hits it
+            mirror = { field, div, w: r.width, h: r.height, lineHeight: parseFloat(window.getComputedStyle(field).lineHeight) || 20, key: null };
             // Once per field: a mirror that wraps like the field is as tall as its content. If not, the
             // list missed a style that matters here, and the field gets every computed style instead
             if (field.tagName === 'TEXTAREA' && !needsFullCopy.has(field)) {
@@ -154,25 +151,24 @@
     }
 
     // Where a field's selection starts and ends ({ start, end }, each { dx, dy, lineHeight }), both from one
-    // layout; the field's own selection unless offsets are given. Repeated asks for the same text, selection,
-    // scroll and position are answered without measuring again
+    // layout; the field's own selection unless offsets are given. The text is laid out again only when it or the
+    // selection changed: scrolled or moved, the same copy is only measured where it now is
     function fieldEnds(field, from, to) {
         const m = ensureMirror(field);
         const v = field.value;
         // Without offsets (email, number) the caret can't be read: the end of the value
         const [s, e] = !Input.hasOffsets(field) ? [v.length, v.length]
             : from === undefined ? [field.selectionStart, field.selectionEnd] : [from, to];
-        const key = [s, e, field.scrollTop, field.scrollLeft, m.div.style.top, m.div.style.left, v].join('|');
-        if (m.key === key && m.ends) return m.ends;
-
-        const a = document.createElement('span'), b = document.createElement('span');
-        a.textContent = b.textContent = MARKER;
-        m.div.replaceChildren(v.slice(0, s), a, v.slice(s, e), b, v.slice(e));
+        const key = m.key;
+        if (!key || key.s !== s || key.e !== e || key.v !== v) {
+            const a = document.createElement('span'), b = document.createElement('span');
+            a.textContent = b.textContent = MARKER;
+            m.div.replaceChildren(v.slice(0, s), a, v.slice(s, e), b, v.slice(e));
+            m.key = { s, e, v, a, b };
+        }
         syncScroll(m);
         const at = (span) => { const r = span.getBoundingClientRect(); return { dx: r.left, dy: r.top, lineHeight: r.height || m.lineHeight }; };
-        m.ends = { start: at(a), end: at(b) };
-        m.key = key;
-        return m.ends;
+        return { start: at(m.key.a), end: at(m.key.b) };
     }
 
     // ---------- Answers ----------

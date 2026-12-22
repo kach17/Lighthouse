@@ -97,7 +97,8 @@ const textAt = (p, selector, text, end = false) => p.evaluate((selector, text, e
     return null;
 }, selector, text, end);
 // A check run inside the bar: fn(root, ...args) with the bar's shadow root (pages opened with openShadow)
-const BAR = `[...document.querySelectorAll('*')].find(e => e.shadowRoot && e.shadowRoot.getElementById('lighthouse-extension-tooltip'))`;
+// The host is looked for inside components too: a bar for a dialog in one lives there
+const BAR = `(function find(root) { for (const e of root.querySelectorAll('*')) if (e.shadowRoot) { const host = e.shadowRoot.getElementById('lighthouse-extension-tooltip') ? e : find(e.shadowRoot); if (host) return host; } })(document)`;
 const inBar = (p, fn, ...args) => p.evaluate((BAR, src, args) => { const host = eval(BAR); return eval(`(${src})`)(host ? host.shadowRoot : null, ...args); }, BAR, fn.toString(), args);
 // A button of the bar or of an open popover, by its name (its label, title or text): { at } its center, or { names } there are
 const barButton = (p, name) => inBar(p, (root, name) => {

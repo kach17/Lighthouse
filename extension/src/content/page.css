@@ -10,5 +10,7 @@
 ::highlight(lighthouse-reading) { background-color: rgb(179 229 252 / 0.5); }   /* Read aloud: the text, */
 ::highlight(lighthouse-sentence) { background-color: #b3e5fc; color: #111; }         /* the sentence being read */
 .lighthouse-converted, .lighthouse-converted-price { border-bottom: 1px dashed color-mix(in srgb, currentColor 60%, transparent); cursor: help; }
+/* Lighthouse's own popovers (the bar's host, a field's mirror): never dimmed or animated by the page's popover styles */
+#lighthouse-host::backdrop, .lighthouse-mirror::backdrop { display: none !important; }
 /* While the user owns a press (Alt held, see input.js): anything can be selected, nothing dragged */
 :root.lighthouse-select, :root.lighthouse-select * { user-select: text !important; -webkit-user-drag: none !important; }
